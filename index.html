@@ -239,7 +239,11 @@ Ersetze im Code die beiden Platzhalter SUPABASE_URL und SUPABASE_KEY.
 <section id="admin" class="hidden card">
   <h3>⚙️ Admin-Bereich</h3>
   <p>Artikel verwalten</p>
+<button onclick="loadAdminOrders()">
+  📋 Bestellungen verwalten
+</button>
 
+<div id="adminOrders" class="hidden"></div>
   <div id="adminProducts"></div>
 
   <button onclick="showShop()">Zurück zum Shop</button>
@@ -768,6 +772,64 @@ async function loadOrders(){
   document.getElementById("cart").classList.add("hidden");document.getElementById("shop").classList.add("hidden");document.getElementById("orders").classList.remove("hidden");
   const grouped={}; (data||[]).forEach(r=>{if(!grouped[r.order_id])grouped[r.order_id]={...r,items:[]};grouped[r.order_id].items.push(r)});
   document.getElementById("ordersList").innerHTML=Object.values(grouped).map(o=>`<div><b>Bestellung #${o.order_id}</b> · ${esc(o.status)}<br>${o.items.map(x=>`${x.quantity}× ${esc(x.product_name)} (${esc(x.size)})`).join("<br>")}<p><b>${money(o.total)}</b></p><hr></div>`).join("");
+}
+  async function loadAdminOrders(){
+  if(!currentMember || !currentMember.is_admin){
+    alert("Kein Admin-Zugriff.");
+    return;
+  }
+
+  const el = document.getElementById("adminOrders");
+  el.classList.remove("hidden");
+  el.innerHTML = "Lade Bestellungen...";
+
+  const {data,error} = await db.rpc("get_admin_orders", {
+    p_member_id: currentMember.id,
+    p_pin: currentPin
+  });
+
+  if(error){
+    el.textContent = "Fehler: " + error.message;
+    return;
+  }
+
+  if(!data || !data.length){
+    el.innerHTML = "Keine Bestellungen vorhanden.";
+    return;
+  }
+
+  const grouped = {};
+
+  data.forEach(r => {
+    if(!grouped[r.order_id]){
+      grouped[r.order_id] = {...r, items:[]};
+    }
+    grouped[r.order_id].items.push(r);
+  });
+
+  el.innerHTML = "<h3>Alle Bestellungen</h3>" +
+    Object.values(grouped).map(o => `
+      <div class="card">
+        <h3>Bestellung #${o.order_id}</h3>
+        <b>Mitglied:</b> ${esc(o.member_name)}<br>
+        <b>Datum:</b> ${new Date(o.created_at).toLocaleString("de-DE")}<br>
+        <b>Status:</b> ${esc(o.status)}<br><br>
+
+        ${o.items.map(i => `
+          <div class="card">
+            <b>${esc(i.product_name)}</b><br>
+            ${esc(i.description || "")}<br>
+            Größe: ${esc(i.size || "-")}<br>
+            Farbe: ${esc(i.color || "-")}<br>
+            Anzahl: ${i.quantity}<br>
+            Einzelpreis: ${Number(i.unit_price).toFixed(2)} €<br>
+            Summe: ${Number(i.line_total).toFixed(2)} €
+          </div>
+        `).join("")}
+
+        <b>Gesamt: ${Number(o.order_total).toFixed(2)} €</b>
+      </div>
+    `).join("");
 }
 function logout(){location.reload()}
 init();

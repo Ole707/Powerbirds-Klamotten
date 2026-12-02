@@ -238,15 +238,44 @@ Ersetze im Code die beiden Platzhalter SUPABASE_URL und SUPABASE_KEY.
 </section>
 <section id="admin" class="hidden card">
   <h3>⚙️ Admin-Bereich</h3>
-  <p>Artikel verwalten</p>
-<button onclick="loadAdminOrders()">
-  📋 Bestellungen verwalten
-</button>
 
-<div id="adminOrders" class="hidden"></div>
-  <div id="adminProducts"></div>
+  <div id="adminMenu">
 
-  <button onclick="showShop()">Zurück zum Shop</button>
+    <button style="width:100%; margin-bottom:12px;"
+      onclick="openAdminSection('orders')">
+      📋 Bestellungen verwalten
+    </button>
+
+    <button style="width:100%; margin-bottom:12px;"
+      onclick="openAdminSection('edit')">
+      📦 Artikel bearbeiten
+    </button>
+
+    <button style="width:100%; margin-bottom:12px;"
+      onclick="openAdminSection('add')">
+      ➕ Artikel hinzufügen
+    </button>
+
+    <button style="width:100%; margin-bottom:12px;"
+      disabled>
+      👥 Mitglieder verwalten (folgt)
+    </button>
+
+    <button onclick="showShop()">
+      ← Zurück zum Shop
+    </button>
+
+  </div>
+
+  <div id="adminBack" class="hidden">
+    <button onclick="showAdminMenu()">
+      ← Zurück zum Admin-Menü
+    </button>
+  </div>
+
+  <div id="adminOrders" class="hidden"></div>
+  <div id="adminProducts" class="hidden"></div>
+
 </section>
 <section id="shop" class="hidden">
 <div class="card row"><span>Angemeldet als <b id="memberName"></b></span><button onclick="logout()">Abmelden</button></div>
@@ -388,13 +417,41 @@ async function showAdmin(){
   document.getElementById("orders").classList.add("hidden");
   document.getElementById("admin").classList.remove("hidden");
 
-  await renderAdminProducts();
+  showAdminMenu();
 }
-  async function renderAdminProducts(){
+  function showAdminMenu(){
+  document.getElementById("adminMenu").classList.remove("hidden");
+  document.getElementById("adminBack").classList.add("hidden");
+  document.getElementById("adminOrders").classList.add("hidden");
+  document.getElementById("adminProducts").classList.add("hidden");
+}
+
+async function openAdminSection(section){
+  if(!currentMember || !currentMember.is_admin){
+    return;
+  }
+
+  document.getElementById("adminMenu").classList.add("hidden");
+  document.getElementById("adminBack").classList.remove("hidden");
+  document.getElementById("adminOrders").classList.add("hidden");
+  document.getElementById("adminProducts").classList.add("hidden");
+
+  if(section === "orders"){
+    document.getElementById("adminOrders").classList.remove("hidden");
+    await loadAdminOrders();
+  }
+
+  if(section === "edit" || section === "add"){
+    document.getElementById("adminProducts").classList.remove("hidden");
+   document.getElementById("adminProducts").dataset.mode = section;
+await renderAdminProducts(section);
+  }
+}
+ async function renderAdminProducts(mode = document.getElementById("adminProducts").dataset.mode || "edit"){
   const el = document.getElementById("adminProducts");
   el.innerHTML = "Lade Artikel…";
 el.innerHTML = `
-  <div class="card">
+<div class="card ${mode === 'add' ? '' : 'hidden'}">
     <h3>➕ Neuen Artikel hinzufügen</h3>
 
     <label>Artikelname</label>
@@ -438,6 +495,7 @@ el.innerHTML = `
     <button onclick="addAdminProduct()">Artikel hinzufügen</button>
   </div>
 `;
+   if(mode ==="add") return;
   const {data,error} = await db.rpc("get_admin_products", {
   p_member_id: currentMember.id,
   p_pin: currentPin

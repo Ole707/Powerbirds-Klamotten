@@ -516,8 +516,8 @@ await renderAdminProducts(section);
     return;
   }
 
-  if(!/^\d{6}$/.test(pin)){
-    alert("Die PIN muss aus 6 Ziffern bestehen.");
+  if(!/^\d{4}$/.test(pin)){
+    alert("Die PIN muss aus 4 Ziffern bestehen.");
     return;
   }
 

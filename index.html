@@ -257,9 +257,9 @@ Ersetze im Code die beiden Platzhalter SUPABASE_URL und SUPABASE_KEY.
     </button>
 
     <button style="width:100%; margin-bottom:12px;"
-      disabled>
-      👥 Mitglieder verwalten (folgt)
-    </button>
+  onclick="openAdminSection('members')">
+  👥 Mitglieder verwalten
+</button>
 
     <button onclick="showShop()">
       ← Zurück zum Shop
@@ -275,7 +275,7 @@ Ersetze im Code die beiden Platzhalter SUPABASE_URL und SUPABASE_KEY.
 
   <div id="adminOrders" class="hidden"></div>
   <div id="adminProducts" class="hidden"></div>
-
+<div id="adminMembers" class="hidden"></div>
 </section>
 <section id="shop" class="hidden">
 <div class="card row"><span>Angemeldet als <b id="memberName"></b></span><button onclick="logout()">Abmelden</button></div>
@@ -425,6 +425,7 @@ async function showAdmin(){
   document.getElementById("adminBack").classList.add("hidden");
   document.getElementById("adminOrders").classList.add("hidden");
   document.getElementById("adminProducts").classList.add("hidden");
+  document.getElementById("adminMembers").classList.add("hidden");
 }
 
 async function openAdminSection(section){
@@ -436,7 +437,13 @@ async function openAdminSection(section){
   document.getElementById("adminBack").classList.remove("hidden");
   document.getElementById("adminOrders").classList.add("hidden");
   document.getElementById("adminProducts").classList.add("hidden");
+  document.getElementById("adminMembers").classList.add("hidden");
 
+if(section === "members"){
+  document.getElementById("adminMembers").classList.remove("hidden");
+  await loadAdminMembers();
+  return;
+}
   if(section === "orders"){
     document.getElementById("adminOrders").classList.remove("hidden");
     await loadAdminOrders();
@@ -447,6 +454,34 @@ async function openAdminSection(section){
    document.getElementById("adminProducts").dataset.mode = section;
 await renderAdminProducts(section);
   }
+}
+  async function loadAdminMembers(){
+  if(!currentMember || !currentMember.is_admin) return;
+
+  const el = document.getElementById("adminMembers");
+  el.textContent = "Lade Mitglieder...";
+
+  const {data,error} = await db.rpc("get_admin_members", {
+    p_member_id: currentMember.id,
+    p_pin: currentPin
+  });
+
+  if(error){
+    el.textContent = error.message;
+    return;
+  }
+
+  el.innerHTML = `
+    <h3>Mitglieder verwalten</h3>
+    <p>Mitglieder insgesamt: ${data.length}</p>
+    ${data.map(m => `
+      <div class="card">
+        <b>${esc(m.name)}</b><br>
+        Rolle: ${m.is_admin ? "Admin" : "Member"}<br>
+        Status: ${m.active ? "Aktiv" : "Inaktiv"}
+      </div>
+    `).join("")}
+  `;
 }
  async function renderAdminProducts(mode = document.getElementById("adminProducts").dataset.mode || "edit"){
   const el = document.getElementById("adminProducts");

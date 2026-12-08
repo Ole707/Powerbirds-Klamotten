@@ -871,7 +871,13 @@ async function loadOrders(){
         <h3>Bestellung #${o.order_id}</h3>
         <b>Mitglied:</b> ${esc(o.member_name)}<br>
         <b>Datum:</b> ${new Date(o.created_at).toLocaleString("de-DE")}<br>
-        <b>Status:</b> ${esc(o.status)}<br><br>
+       <b>Status:</b>
+<select onchange="changeOrderStatus(${o.order_id}, this.value)">
+  ${["Offen", "Bestellt", "Bring ich Freitag mit", "Abgeschlossen"].map(s => `
+    <option value="${s}" ${o.status === s ? "selected" : ""}>${s}</option>
+  `).join("")}
+</select>
+<br><br>
 
         ${o.items.map(i => `
           <div class="card">
@@ -888,6 +894,27 @@ async function loadOrders(){
         <b>Gesamt: ${Number(o.order_total).toFixed(2)} €</b>
       </div>
     `).join("");
+}
+  async function changeOrderStatus(orderId, status){
+  if(!currentMember || !currentMember.is_admin){
+    alert("Kein Admin-Zugriff.");
+    return;
+  }
+
+  const {error} = await db.rpc("update_order_status", {
+    p_member_id: currentMember.id,
+    p_pin: currentPin,
+    p_order_id: orderId,
+    p_status: status
+  });
+
+  if(error){
+    alert("Fehler: " + error.message);
+  } else {
+    alert("Bestellstatus gespeichert!");
+  }
+
+  await loadAdminOrders();
 }
 function logout(){location.reload()}
 init();

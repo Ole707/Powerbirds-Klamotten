@@ -500,11 +500,135 @@ await renderAdminProducts(section);
         <b>${esc(m.name)}</b><br>
         Rolle: ${m.is_admin ? "Admin" : "Member"}<br>
         Status: ${m.active ? "Aktiv" : "Inaktiv"}
+<br><br>
+<button onclick="editAdminMember(${m.id})">
+  ✏️ Bearbeiten
+</button>
       </div>
     `).join("")}
   `;
 }
-  async function addAdminMember(){
+ async function editAdminMember(id){
+    if(!currentMember || !currentMember.is_admin) return;
+
+    const {data,error} = await db.rpc("get_admin_members", {
+        p_member_id: currentMember.id,
+        p_pin: currentPin
+    });
+
+    if(error){
+        alert(error.message);
+        return;
+    }
+
+    const m = data.find(x => String(x.id) === String(id));
+
+    if(!m){
+        alert("Mitglied nicht gefunden.");
+        return;
+    }
+
+    showMemberEditForm(m);
+}
+
+function showMemberEditForm(m){
+    const el = document.getElementById("adminMembers");
+
+    el.innerHTML = `
+        <h3>Mitglied bearbeiten</h3>
+
+        <div class="card">
+            <label>Name</label><br>
+            <input id="editMemberName" type="text">
+            <br><br>
+
+            <label>Neue PIN (optional)</label><br>
+            <input id="editMemberPin"
+                type="password"
+                inputmode="numeric"
+                maxlength="4"
+                placeholder="4-stellige PIN">
+            <br><br>
+
+            <label>
+                <input id="editMemberAdmin"
+                    type="checkbox"
+                    ${m.is_admin ? "checked" : ""}>
+                Adminrechte
+            </label>
+            <br><br>
+
+            <label>
+                <input id="editMemberActive"
+                    type="checkbox"
+                    ${m.active ? "checked" : ""}>
+                Mitglied aktiv
+            </label>
+            <br><br>
+
+            <button onclick="saveAdminMember(${m.id})">
+                Änderungen speichern
+            </button>
+            <br><br>
+
+            <button onclick="loadAdminMembers()">
+                Abbrechen
+            </button>
+        </div>
+    `;
+
+    document.getElementById("editMemberName").value = m.name;
+}
+async function saveAdminMember(id){
+  if(!currentMember || !currentMember.is_admin) return;
+
+  const name = document.getElementById("editMemberName").value.trim();
+  const pin = document.getElementById("editMemberPin").value.trim();
+  const isAdmin = document.getElementById("editMemberAdmin").checked;
+  const active = document.getElementById("editMemberActive").checked;
+
+  if(!name){
+    alert("Bitte einen Namen eingeben.");
+    return;
+  }
+
+  if(pin && !/^\d{4}$/.test(pin)){
+    alert("Die PIN muss aus 4 Ziffern bestehen.");
+    return;
+  }
+
+  const ownAccount = String(id) === String(currentMember.id);
+
+  if(ownAccount && (!isAdmin || !active)){
+    alert("Du kannst deinen eigenen Admin-Zugang nicht deaktivieren.");
+    return;
+  }
+
+  const {error} = await db.rpc("update_admin_member", {
+    p_member_id: currentMember.id,
+    p_pin: currentPin,
+    p_target_id: id,
+    p_name: name,
+    p_is_admin: isAdmin,
+    p_active: active,
+    p_new_pin: pin || null
+  });
+
+  if(error){
+    alert("Fehler: " + error.message);
+    return;
+  }
+
+  if(ownAccount){
+    currentMember.name = name;
+    if(pin) currentPin = pin;
+    document.getElementById("memberName").textContent = name;
+  }
+
+  alert("Änderungen erfolgreich gespeichert!");
+  await loadAdminMembers();
+}
+async function addAdminMember(){
   if(!currentMember || !currentMember.is_admin) return;
 
   const name = document.getElementById("newMemberName").value.trim();

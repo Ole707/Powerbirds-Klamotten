@@ -826,11 +826,69 @@ const items=cart.map(x=>({
   cart=[];document.getElementById("cartCount").textContent="0";await loadOrders();
 }
 async function loadOrders(){
-  const {data,error}=await db.rpc("get_member_orders",{p_member_id:currentMember.id,p_pin:currentPin});
-  if(error){document.getElementById("ordersList").textContent=error.message;return}
-  document.getElementById("cart").classList.add("hidden");document.getElementById("shop").classList.add("hidden");document.getElementById("orders").classList.remove("hidden");
-  const grouped={}; (data||[]).forEach(r=>{if(!grouped[r.order_id])grouped[r.order_id]={...r,items:[]};grouped[r.order_id].items.push(r)});
-  document.getElementById("ordersList").innerHTML=Object.values(grouped).map(o=>`<div><b>Bestellung #${o.order_id}</b> · ${esc(o.status)}<br>${o.items.map(x=>`${x.quantity}× ${esc(x.product_name)} (${esc(x.size)})`).join("<br>")}<p><b>${money(o.total)}</b></p><hr></div>`).join("");
+  if(!currentMember) return;
+
+  document.getElementById("cart").classList.add("hidden");
+  document.getElementById("shop").classList.add("hidden");
+  document.getElementById("orders").classList.remove("hidden");
+
+  const el = document.getElementById("ordersList");
+  el.textContent = "Lade Bestellungen...";
+
+  const {data,error} = await db.rpc("get_member_orders", {
+    p_member_id: currentMember.id,
+    p_pin: currentPin
+  });
+
+  if(error){
+    el.textContent = error.message;
+    return;
+  }
+
+  if(!data || !data.length){
+    el.textContent = "Du hast noch keine Bestellungen.";
+    return;
+  }
+
+  const grouped = {};
+
+  data.forEach(r => {
+    if(!grouped[r.order_id]){
+      grouped[r.order_id] = {...r, items:[]};
+    }
+    grouped[r.order_id].items.push(r);
+  });
+
+  const colors = {
+    "Offen": "#ffa500",
+    "Bestellt": "#60a5fa",
+    "Bring ich Freitag mit": "#4ade80",
+    "Abgeschlossen": "#aaaaaa"
+  };
+
+  el.innerHTML = Object.values(grouped).map(o => `
+    <div class="card">
+      <h3>Bestellung #${esc(String(o.order_id))}</h3>
+
+      ${o.created_at ? `<p>${new Date(o.created_at).toLocaleDateString("de-DE")}</p>` : ""}
+
+      <p style="color:${colors[o.status] || "#ffffff"};font-weight:bold;">
+        ● ${esc(o.status)}
+      </p>
+
+      ${o.items.map(i => `
+        <div class="card">
+          <b>${esc(i.product_name)}</b><br>
+          Größe: ${esc(i.size || "-")}<br>
+          ${i.color ? `Farbe: ${esc(i.color)}<br>` : ""}
+          Anzahl: ${i.quantity}<br>
+          ${i.unit_price != null ? `Einzelpreis: ${money(i.unit_price)}` : ""}
+        </div>
+      `).join("")}
+
+      <p><b>Gesamtbetrag: ${money(o.total)}</b></p>
+    </div>
+  `).join("");
 }
   async function loadAdminOrders(){
   if(!currentMember || !currentMember.is_admin){

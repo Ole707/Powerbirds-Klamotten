@@ -473,6 +473,27 @@ await renderAdminProducts(section);
 
   el.innerHTML = `
     <h3>Mitglieder verwalten</h3>
+    <div class="card">
+  <h3>➕ Neues Mitglied hinzufügen</h3>
+
+  <label>Name</label><br>
+  <input id="newMemberName" type="text"
+    placeholder="Name eingeben"><br><br>
+
+  <label>PIN</label><br>
+  <input id="newMemberPin" type="password"
+    inputmode="numeric"
+    placeholder="PIN eingeben"><br><br>
+
+  <label>
+    <input id="newMemberAdmin" type="checkbox">
+    Adminrechte vergeben
+  </label><br><br>
+
+  <button onclick="addAdminMember()">
+    Mitglied hinzufügen
+  </button>
+</div>
     <p>Mitglieder insgesamt: ${data.length}</p>
     ${data.map(m => `
       <div class="card">
@@ -482,6 +503,39 @@ await renderAdminProducts(section);
       </div>
     `).join("")}
   `;
+}
+  async function addAdminMember(){
+  if(!currentMember || !currentMember.is_admin) return;
+
+  const name = document.getElementById("newMemberName").value.trim();
+  const pin = document.getElementById("newMemberPin").value.trim();
+  const isAdmin = document.getElementById("newMemberAdmin").checked;
+
+  if(!name){
+    alert("Bitte einen Namen eingeben.");
+    return;
+  }
+
+  if(!/^\d{6}$/.test(pin)){
+    alert("Die PIN muss aus 6 Ziffern bestehen.");
+    return;
+  }
+
+  const {error} = await db.rpc("add_admin_member", {
+    p_member_id: currentMember.id,
+    p_pin: currentPin,
+    p_name: name,
+    p_new_pin: pin,
+    p_is_admin: isAdmin
+  });
+
+  if(error){
+    alert("Fehler: " + error.message);
+    return;
+  }
+
+  alert("Mitglied erfolgreich hinzugefügt!");
+  await loadAdminMembers();
 }
  async function renderAdminProducts(mode = document.getElementById("adminProducts").dataset.mode || "edit"){
   const el = document.getElementById("adminProducts");

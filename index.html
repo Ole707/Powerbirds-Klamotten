@@ -290,6 +290,15 @@ Ersetze im Code die beiden Platzhalter SUPABASE_URL und SUPABASE_KEY.
 <h3>Warenkorb</h3>
 <div id="cartItems"></div>
 <p><b>Gesamt: <span id="cartTotal">0,00 €</span></b></p>
+<div class="card">
+  <h3>Zahlungsart auswählen</h3>
+  <select id="paymentMethod">
+    <option value="">Bitte auswählen</option>
+    <option value="paypal">PayPal</option>
+    <option value="bank">Banküberweisung</option>
+    <option value="cash">Barzahlung</option>
+  </select>
+</div>
 <button onclick="showShop()">Zurück</button>
 <button onclick="placeOrder()">Bestellung abschicken</button>
 <div id="orderMsg"></div>
@@ -1027,16 +1036,44 @@ if(colorError){
 }
  
 async function placeOrder(){
-  if(!cart.length){document.getElementById("orderMsg").textContent="Warenkorb ist leer";return}
-const items=cart.map(x=>({
-  product_id:x.product_id,
-  size:x.size,
-  color:x.color,
-  quantity:x.quantity
-}));
-  const {data,error}=await db.rpc("create_clothing_order",{p_member_id:currentMember.id,p_pin:currentPin,p_items:items});
-  if(error){document.getElementById("orderMsg").textContent=error.message;return}
-  cart=[];document.getElementById("cartCount").textContent="0";await loadOrders();
+  const msg = document.getElementById("orderMsg");
+
+  if(!cart.length){
+    msg.textContent = "Warenkorb ist leer";
+    return;
+  }
+
+  const paymentMethod = document.getElementById("paymentMethod").value;
+
+  if(!paymentMethod){
+    msg.textContent = "Bitte eine Zahlungsart auswählen!";
+    return;
+  }
+
+  const items = cart.map(x=>({
+    product_id:x.product_id,
+    size:x.size,
+    color:x.color,
+    quantity:x.quantity
+  }));
+
+  const {data,error} = await db.rpc("create_clothing_order",{
+    p_member_id:currentMember.id,
+    p_pin:currentPin,
+    p_items:items,
+    p_payment_method:paymentMethod
+  });
+
+  if(error){
+    msg.textContent = error.message;
+    return;
+  }
+
+  cart=[];
+  document.getElementById("cartCount").textContent="0";
+  document.getElementById("paymentMethod").value="";
+  msg.textContent="";
+  await loadOrders();
 }
 async function loadOrders(){
   if(!currentMember) return;
@@ -1088,7 +1125,19 @@ async function loadOrders(){
       <p style="color:${colors[o.status] || "#ffffff"};font-weight:bold;">
         ● ${esc(o.status)}
       </p>
+<p><b>Zahlungsart:</b> ${({
+  paypal: "PayPal",
+  bank: "Banküberweisung",
+  cash: "Barzahlung"
+})[o.payment_method] || "Nicht angegeben"}</p>
 
+<p><b>Zahlungsstatus:</b>
+  ${o.payment_status === "paid"
+    ? "🟢 Bezahlt"
+    : o.payment_status === "unpaid"
+    ? "🔴 Unbezahlt"
+    : "Nicht bekannt"}
+</p>
       ${o.items.map(i => `
         <div class="card">
           <b>${esc(i.product_name)}</b><br>
@@ -1150,7 +1199,24 @@ async function loadOrders(){
   `).join("")}
 </select>
 <br><br>
+<p><b>Zahlungsart:</b> ${({
+  paypal: "PayPal",
+  bank: "Banküberweisung",
+  cash: "Barzahlung"
+})[o.payment_method] || "Nicht angegeben"}</p>
 
+<p><b>Zahlungsstatus:</b>
+  ${o.payment_status === "paid"
+    ? "🟢 Bezahlt"
+    : o.payment_status === "unpaid"
+    ? "🔴 Unbezahlt"
+    : "Nicht bekannt"}
+</p>
+${o.payment_status === "unpaid" ? `
+  <button onclick="confirmPayment(${o.order_id})">
+    Zahlung bestätigen
+  </button>
+` : ""}
         ${o.items.map(i => `
           <div class="card">
             <b>${esc(i.product_name)}</b><br>
@@ -1186,6 +1252,30 @@ async function loadOrders(){
     alert("Bestellstatus gespeichert!");
   }
 
+  await loadAdminOrders();
+}
+  async function confirmPayment(orderId){
+  if(!currentMember || !currentMember.is_admin){
+    alert("Kein Admin-Zugriff.");
+    return;
+  }
+
+  if(!confirm("Ist die Zahlung tatsächlich eingegangen?")){
+    return;
+  }
+
+  const {error} = await db.rpc("confirm_order_payment", {
+    p_member_id: currentMember.id,
+    p_pin: currentPin,
+    p_order_id: orderId
+  });
+
+  if(error){
+    alert("Fehler: " + error.message);
+    return;
+  }
+
+  alert("Zahlung erfolgreich bestätigt!");
   await loadAdminOrders();
 }
 function logout(){location.reload()}

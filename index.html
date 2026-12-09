@@ -1057,7 +1057,7 @@ async function placeOrder(){
     quantity:x.quantity
   }));
 
-  const {data,error} = await db.rpc("create_clothing_order",{
+  const {data,error} = await db.rpc("create_order_with_payment",{
     p_member_id:currentMember.id,
     p_pin:currentPin,
     p_items:items,

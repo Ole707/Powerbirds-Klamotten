@@ -260,7 +260,10 @@ Ersetze im Code die beiden Platzhalter SUPABASE_URL und SUPABASE_KEY.
   onclick="openAdminSection('members')">
   👥 Mitglieder verwalten
 </button>
-
+<button style="width:100%; margin-bottom:12px;"
+    onclick="openAdminSection('payment')">
+    💳 Zahlungseinstellungen
+</button>
     <button onclick="showShop()">
       ← Zurück zum Shop
     </button>
@@ -276,6 +279,7 @@ Ersetze im Code die beiden Platzhalter SUPABASE_URL und SUPABASE_KEY.
   <div id="adminOrders" class="hidden"></div>
   <div id="adminProducts" class="hidden"></div>
 <div id="adminMembers" class="hidden"></div>
+  <div id="adminPayment" class="hidden"></div>
 </section>
 <section id="shop" class="hidden">
 <div class="card row"><span>Angemeldet als <b id="memberName"></b></span><button onclick="logout()">Abmelden</button></div>
@@ -435,6 +439,7 @@ async function showAdmin(){
   document.getElementById("adminOrders").classList.add("hidden");
   document.getElementById("adminProducts").classList.add("hidden");
   document.getElementById("adminMembers").classList.add("hidden");
+  document.getElementById("adminPayment").classList.add("hidden");
 }
 
 async function openAdminSection(section){
@@ -447,6 +452,13 @@ async function openAdminSection(section){
   document.getElementById("adminOrders").classList.add("hidden");
   document.getElementById("adminProducts").classList.add("hidden");
   document.getElementById("adminMembers").classList.add("hidden");
+  document.getElementById("adminPayment").classList.add("hidden");
+
+if(section === "payment"){
+    document.getElementById("adminPayment").classList.remove("hidden");
+    await loadPaymentSettings();
+    return;
+}
 
 if(section === "members"){
   document.getElementById("adminMembers").classList.remove("hidden");
@@ -1099,7 +1111,15 @@ async function loadOrders(){
     el.textContent = "Du hast noch keine Bestellungen.";
     return;
   }
+const {data: paymentData, error: paymentError} =
+    await db.rpc("get_payment_settings", {
+        p_member_id: currentMember.id,
+        p_pin: currentPin
+    });
 
+const paymentSettings = paymentError
+    ? null
+    : (paymentData?.[0] || null);
   const grouped = {};
 
   data.forEach(r => {
@@ -1139,30 +1159,48 @@ async function loadOrders(){
     : "Nicht bekannt"}
 </p>
 ${o.payment_status === "unpaid" ? `
-  <div class="card">
-    <h3>Zahlungsinformationen</h3>
+    <div class="card">
+        <h3>Zahlungsinformationen</h3>
 
-    <p><b>TESTDATEN – Noch nicht bezahlen!</b></p>
+        ${!paymentSettings ? `
+            <p>Zahlungsdaten momentan nicht verfügbar.
+            Bitte wende dich an einen Admin.</p>
+        ` : `
 
-    <p>Zu zahlen: <b>${money(o.total)}</b></p>
+            ${paymentSettings.test_mode ? `
+                <p style="color:#ffa500;">
+                    <b>TESTMODUS – Noch nicht bezahlen!</b>
+                </p>
+            ` : ""}
 
-    ${o.payment_method === "paypal" ? `
-      <p>PayPal: paypal@beispiel.de</p>
-    ` : ""}
+            <p>Zu zahlen: <b>${money(o.total)}</b></p>
 
-    ${o.payment_method === "bank" ? `
-      <p>Kontoinhaber: Power Birds MC</p>
-      <p>IBAN: Noch nicht hinterlegt</p>
-    ` : ""}
+            ${o.payment_method === "paypal" ? `
+                <p>PayPal: ${esc(paymentSettings.paypal_email || "Noch nicht hinterlegt")}</p>
 
-    ${o.payment_method === "cash" ? `
-      <p>Bitte beim zuständigen Admin bezahlen.</p>
-    ` : ""}
+                ${!paymentSettings.test_mode &&
+                  /^https:\/\/(?:www\.)?paypal\.me\/[a-zA-Z0-9]+\/?$/.test(paymentSettings.paypal_link || "") ? `
+                    <a href="${esc(paymentSettings.paypal_link)}"
+                       target="_blank" rel="noopener noreferrer">
+                        Zu PayPal
+                    </a>
+                ` : ""}
+            ` : ""}
 
-    <p>Verwendungszweck: Bestellung #${esc(String(o.order_id))}</p>
+            ${o.payment_method === "bank" ? `
+                <p>Kontoinhaber: ${esc(paymentSettings.bank_holder || "Noch nicht hinterlegt")}</p>
+                <p>IBAN: ${esc(paymentSettings.bank_iban || "Noch nicht hinterlegt")}</p>
+            ` : ""}
 
-    <p>Die Zahlung wird vom Admin bestätigt.</p>
-  </div>
+            ${o.payment_method === "cash" ? `
+                <p>${esc(paymentSettings.cash_info || "Bitte beim Admin melden.")}</p>
+            ` : ""}
+
+            <p>Verwendungszweck: Bestellung #${esc(String(o.order_id))}</p>
+
+            <p>Die Zahlung wird vom Admin bestätigt.</p>
+        `}
+    </div>
 ` : ""}
       ${o.items.map(i => `
         <div class="card">
@@ -1304,7 +1342,98 @@ ${o.payment_status === "unpaid" ? `
   alert("Zahlung erfolgreich bestätigt!");
   await loadAdminOrders();
 }
-function logout(){location.reload()}
+async function loadPaymentSettings(){
+    if(!currentMember || !currentMember.is_admin){
+        return;
+    }
+
+    const el = document.getElementById("adminPayment");
+    el.textContent = "Lade Zahlungseinstellungen...";
+
+    const {data,error} = await db.rpc("get_payment_settings", {
+        p_member_id: currentMember.id,
+        p_pin: currentPin
+    });
+
+    if(error || !data || !data.length){
+        el.textContent = "Zahlungseinstellungen konnten nicht geladen werden.";
+        return;
+    }
+
+    const s = data[0];
+
+    el.innerHTML = `
+        <div class="card">
+            <h3>Zahlungseinstellungen</h3>
+
+            <h4>PayPal</h4>
+            <p>PayPal E-Mail-Adresse</p>
+            <input id="payEmail" type="email">
+
+            <p>PayPal.Me-Link</p>
+            <input id="payLink" type="url">
+
+            <h4>Banküberweisung</h4>
+            <p>Kontoinhaber</p>
+            <input id="payHolder">
+
+            <p>IBAN</p>
+            <input id="payIban">
+
+            <h4>Barzahlung</h4>
+            <textarea id="payCash"></textarea>
+
+            <h4>Testmodus</h4>
+            <label>
+                <input type="checkbox" id="payTest">
+                Testmodus aktiv
+            </label>
+
+            <p></p>
+            <button onclick="savePaymentSettings()">
+                Einstellungen speichern
+            </button>
+
+            <p id="payMsg"></p>
+        </div>
+    `;
+
+    document.getElementById("payEmail").value = s.paypal_email || "";
+    document.getElementById("payLink").value = s.paypal_link || "";
+    document.getElementById("payHolder").value = s.bank_holder || "";
+    document.getElementById("payIban").value = s.bank_iban || "";
+    document.getElementById("payCash").value = s.cash_info || "";
+    document.getElementById("payTest").checked = s.test_mode;
+}
+async function savePaymentSettings(){
+    if(!currentMember || !currentMember.is_admin){
+        return;
+    }
+
+    const msg = document.getElementById("payMsg");
+    msg.textContent = "Speichere Einstellungen...";
+
+    const {error} = await db.rpc("save_payment_settings", {
+        p_member_id: currentMember.id,
+        p_pin: currentPin,
+        p_paypal_email: document.getElementById("payEmail").value.trim(),
+        p_paypal_link: document.getElementById("payLink").value.trim(),
+        p_bank_holder: document.getElementById("payHolder").value.trim(),
+        p_bank_iban: document.getElementById("payIban").value.trim(),
+        p_cash_info: document.getElementById("payCash").value.trim(),
+        p_test_mode: document.getElementById("payTest").checked
+    });
+
+    if(error){
+        msg.style.color = "#ff4444";
+        msg.textContent = "Fehler: " + error.message;
+        return;
+    }
+
+    msg.style.color = "#4ade80";
+    msg.textContent = "Einstellungen erfolgreich gespeichert!";
+}
+  function logout(){location.reload()}
 init();
 </script>
 </body>

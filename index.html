@@ -10,7 +10,7 @@
 <link rel="icon" type="image/jpeg" href="logo.jpeg">
   <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#161616">
-  <style>
+  <stfyle>
 * {
   box-sizing: border-box;
 }
@@ -419,6 +419,32 @@ const quantity=Math.max(1,Math.min(50,parseInt(document.getElementById("q"+id).v
   quantity
 });
   document.getElementById("cartCount").textContent=cart.reduce((s,x)=>s+x.quantity,0);
+  document.getElementById("cartToast")?.remove();
+
+    const toast = document.createElement("div");
+    toast.id = "cartToast";
+    toast.setAttribute("role", "status");
+    toast.textContent = "✓ Zum Warenkorb hinzugefügt!";
+    toast.style.cssText = `
+        position: fixed;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #15803d;
+        color: white;
+        padding: 14px 20px;
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: bold;
+        text-align: center;
+        width: max-content;
+        max-width: 85vw;
+        box-shadow: 0 4px 15px #0006;
+        z-index: 9999;
+        pointer-events: none;
+    `;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2000);
 }
 function showCart(){
   document.getElementById("shop").classList.add("hidden");document.getElementById("cart").classList.remove("hidden");

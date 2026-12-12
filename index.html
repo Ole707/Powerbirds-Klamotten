@@ -1138,6 +1138,32 @@ async function loadOrders(){
     ? "🔴 Unbezahlt"
     : "Nicht bekannt"}
 </p>
+${o.payment_status === "unpaid" ? `
+  <div class="card">
+    <h3>Zahlungsinformationen</h3>
+
+    <p><b>TESTDATEN – Noch nicht bezahlen!</b></p>
+
+    <p>Zu zahlen: <b>${money(o.total)}</b></p>
+
+    ${o.payment_method === "paypal" ? `
+      <p>PayPal: paypal@beispiel.de</p>
+    ` : ""}
+
+    ${o.payment_method === "bank" ? `
+      <p>Kontoinhaber: Power Birds MC</p>
+      <p>IBAN: Noch nicht hinterlegt</p>
+    ` : ""}
+
+    ${o.payment_method === "cash" ? `
+      <p>Bitte beim zuständigen Admin bezahlen.</p>
+    ` : ""}
+
+    <p>Verwendungszweck: Bestellung #${esc(String(o.order_id))}</p>
+
+    <p>Die Zahlung wird vom Admin bestätigt.</p>
+  </div>
+` : ""}
       ${o.items.map(i => `
         <div class="card">
           <b>${esc(i.product_name)}</b><br>

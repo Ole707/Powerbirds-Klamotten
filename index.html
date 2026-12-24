@@ -398,7 +398,9 @@ el.innerHTML+=`
   <h4>${esc(p.name)}</h4>
   <p class="muted">${esc(p.description||"")}</p>
   <p><b>${money(p.price)}</b></p>
-  <select id="s${p.id}">${opts}</select>
+  <select id="s${p.id}" onchange="document.getElementById('customSize${p.id}').style.display = this.value === 'Separat angeben' ? 'block' : 'none'">${opts}</select>
+
+<input id="customSize${p.id}" type="text" maxlength="50" placeholder="Gewünschte Größe eingeben" style="display:none;">
   <select id="c${p.id}">${colorOpts}</select>
   <input id="q${p.id}" type="number" min="1" max="50" value="1">
   <button onclick="add(${p.id})">In den Warenkorb</button>
@@ -407,7 +409,16 @@ el.innerHTML+=`
 }
 function add(id){
   const p=products.find(x=>x.id===id);
-const size=document.getElementById("s"+id).value;
+let size=document.getElementById("s"+id).value;
+
+if(size === "Separat angeben"){
+    size=document.getElementById("customSize"+id).value.trim();
+
+    if(!size){
+        alert("Bitte gewünschte Größe eingeben.");
+        return;
+    }
+}
 const color=document.getElementById("c"+id)?.value || "";
 const quantity=Math.max(1,Math.min(50,parseInt(document.getElementById("q"+id).value||1)));
   cart.push({

@@ -745,7 +745,13 @@ el.innerHTML = `
 <label><input type="checkbox" class="new-size" value="XL"> XL</label>
 <label><input type="checkbox" class="new-size" value="XXL"> XXL</label>
 <label><input type="checkbox" class="new-size" value="3XL"> 3XL</label>
-
+<label><input type="checkbox" class="new-size" value="4XL"> 4XL</label>
+<label><input type="checkbox" class="new-size" value="Einheitsgröße"> Einheitsgröße</label>
+<label><input type="checkbox" class="new-size" value="Separat angeben"> Separat angeben</label>
+<label><input type="checkbox" class="new-size" value="39-40"> 39-40</label>
+<label><input type="checkbox" class="new-size" value="41-42"> 41-42</label>
+<label><input type="checkbox" class="new-size" value="43-44"> 43-44</label>
+<label><input type="checkbox" class="new-size" value="45-46"> 45-46</label>
 <br><br>
 <label>Farben</label><br>
 <label><input type="checkbox" class="new-color" value="Schwarz"> Schwarz</label>
@@ -793,7 +799,7 @@ el.innerHTML = `
       <br><br>
 <label>Größen</label>
 <div id="admin-sizes-${p.id}">
-  ${["XS","S","M","L","XL","XXL","3XL"].map(size => `
+${["XS","S","M","L","XL","XXL","3XL","4XL","Einheitsgröße","Separat angeben","39-40","41-42","43-44","45-46"].map(size => `
     <label style="display:inline-block;margin:4px 8px 4px 0;">
       <input
         type="checkbox"

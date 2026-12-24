@@ -406,6 +406,13 @@ el.innerHTML+=`
   <button onclick="add(${p.id})">In den Warenkorb</button>
 </div>`;
   });
+  products.forEach(p => {
+    const select = document.getElementById("s"+p.id);
+    const field = document.getElementById("customSize"+p.id);
+    if(select && field){
+        field.style.display = select.value === "Separat angeben" ? "block" : "none";
+    }
+});
 }
 function add(id){
   const p=products.find(x=>x.id===id);

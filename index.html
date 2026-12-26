@@ -369,7 +369,7 @@ async function login(){
 }
 async function loadShop(){
  const [{data:p},{data:s},{data:c}]=await Promise.all([
- db.from("products").select("id,name,description,price,image_url,gender_enabled").eq("active",true).order("id"),
+db.from("products").select("id,name,description,price,image_url,gender_enabled,print_enabled").eq("active",true).order("id"),
   db.from("product_sizes").select("product_id,size").order("id"),
   db.from("product_colors").select("product_id,color").order("id")
 ]);
@@ -409,6 +409,13 @@ el.innerHTML+=`
     <option value="Weiblich">Weiblich</option>
 </select>
 ` : ""}
+${p.print_enabled ? `
+<select id="print${p.id}">
+    <option value="">Druckverfahren auswählen</option>
+    <option value="DTF">DTF</option>
+    <option value="Flock">Flock</option>
+</select>
+` : ""}
   <input id="q${p.id}" type="number" min="1" max="50" value="1">
   <button onclick="add(${p.id})">In den Warenkorb</button>
 </div>`;
@@ -440,6 +447,12 @@ if(p.gender_enabled && !gender){
     alert("Bitte Männlich oder Weiblich auswählen.");
     return;
 }
+  const printType = document.getElementById("print"+id)?.value || "";
+
+if(p.print_enabled && !printType){
+    alert("Bitte DTF oder Flock auswählen.");
+    return;
+}
   const quantity=Math.max(1,Math.min(50,parseInt(document.getElementById("q"+id).value||1)));
   cart.push({
   product_id:id,
@@ -448,6 +461,7 @@ if(p.gender_enabled && !gender){
   size,
   color,
   gender,
+  printType,
   quantity
 });
   document.getElementById("cartCount").textContent=cart.reduce((s,x)=>s+x.quantity,0);
@@ -483,7 +497,7 @@ function showCart(){
   const el=document.getElementById("cartItems"); el.innerHTML=""; let total=0;
   cart.forEach((x,i)=>{
     total+=x.price*x.quantity;
-    el.innerHTML+=`<p>${x.quantity}x ${esc(x.name)} · ${esc(x.size)} · ${esc(x.color)}${x.gender ? ' · '+esc(x.gender) : ''} · ${money(x.price*x.quantity)} <button onclick="rem(${i})">Entfernen</button></p>`;
+    el.innerHTML+=`<p>${x.quantity}x ${esc(x.name)} · ${esc(x.size)} · ${esc(x.color)}${x.gender ? ' · '+esc(x.gender) : ''} · ${x.printType ? ' · '+esc(x.printType) : ''} · ${money(x.price*x.quantity)} <button onclick="rem(${i})">Entfernen</button></p>`;
 });
   document.getElementById("cartTotal").textContent=money(total);
 }
@@ -802,6 +816,11 @@ el.innerHTML = `
     <input type="checkbox" id="new-gender">
     Männlich / Weiblich aktivieren
 </label>
+<br>
+<label>
+    <input type="checkbox" id="new-print">
+    DTF / Flock aktivieren
+</label>
 <br><br>
 <label>Bild auswählen</label><br>
 <input id="new-image-file" type="file" accept="image/*">
@@ -961,7 +980,7 @@ ${["XS","S","M","L","XL","XXL","3XL","4XL","Einheitsgröße","Separat angeben","
   const selectedSizes = [...document.querySelectorAll('.new-size:checked')]
   .map(el => el.value);
   const genderEnabled = document.getElementById("new-gender").checked;
-
+const printEnabled = document.getElementById("new-print").checked;
 const selectedColors = [...document.querySelectorAll('.new-color:checked')]
   .map(el => el.value);
 
@@ -1037,6 +1056,17 @@ if (optionsError) {
 
 if(genderError){
     alert("Auswahl konnte nicht gespeichert werden: " + genderError.message);
+    return;
+}
+    const { error: printError } = await db.rpc("admin_set_product_print", {
+    p_member_id: currentMember.id,
+    p_pin: currentPin,
+    p_product_id: newProductId,
+    p_print_enabled: printEnabled
+});
+
+if (printError) {
+    alert("Druckverfahren konnte nicht gespeichert werden: " + printError.message);
     return;
 }
     alert("Artikel hinzugefügt ✅");
@@ -1175,6 +1205,7 @@ async function placeOrder(){
     size:x.size,
     color:x.color,
     gender:x.gender || "",
+   print_method:x.printType || "",
     quantity:x.quantity
 }));
 
@@ -1317,6 +1348,7 @@ ${o.payment_status === "unpaid" ? `
           Größe: ${esc(i.size || "-")}<br>
           ${i.color ? `Farbe: ${esc(i.color)}<br>` : ""}
           ${i.gender ? `Geschlecht: ${esc(i.gender)}<br>` : ""}
+          ${i.print_method ? `Druckverfahren: ${esc(i.print_method)}<br>` : ""}
           Anzahl: ${i.quantity}<br>
           ${i.unit_price != null ? `Einzelpreis: ${money(i.unit_price)}` : ""}
         </div>
@@ -1402,6 +1434,7 @@ style="background:#b91c1c; color:white; border:1px solid #dc2626;">
             Größe: ${esc(i.size || "-")}<br>
             Farbe: ${esc(i.color || "-")}<br>
             ${i.gender ? `Geschlecht: ${esc(i.gender)}<br>` : ""}
+            ${i.print_method ? `Druckverfahren: ${esc(i.print_method)}<br>` : ""}
             Anzahl: ${i.quantity}<br>
             Einzelpreis: ${Number(i.unit_price).toFixed(2)} €<br>
             Summe: ${Number(i.line_total).toFixed(2)} €

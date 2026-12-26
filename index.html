@@ -369,7 +369,7 @@ async function login(){
 }
 async function loadShop(){
  const [{data:p},{data:s},{data:c}]=await Promise.all([
-  db.from("products").select("id,name,description,price,image_url").eq("active",true).order("id"),
+ db.from("products").select("id,name,description,price,image_url,gender_enabled").eq("active",true).order("id"),
   db.from("product_sizes").select("product_id,size").order("id"),
   db.from("product_colors").select("product_id,color").order("id")
 ]);
